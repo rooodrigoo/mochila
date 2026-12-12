@@ -29,6 +29,13 @@ export function generar(r: Ruta) {
   add('Documentación', 'DNI o tarjeta federativa;Dinero en efectivo')
   add('Seguridad y botiquín', 'Protector solar y labial;Gafas de sol UV', m('Despejado') || r.estacion === 'Verano' || frio)
 
+  const mojado = m('Lluvia') || m('Tormenta') || m('Nevada')
+  add('Vestuario', 'Malla interior corta;Camiseta de recambio', false)
+  add('Orientación y electrónica', 'Reloj o navegador GPS;Prismáticos;Brújula', false)
+  add('Seguridad y botiquín', 'Mochila de 20-30 L;Mechero;Bolsas herméticas;Papel higiénico o pañuelos;Cordones de recambio')
+  add('Cocina, agua y comida', 'Frutos secos o fruta desecada;Chocolate, geles o barritas;Bebida isotónica', false)
+  if (r.estacion === 'Verano' && !frio) add('Vestuario', 'Pantalón corto;Zapatillas de trekking impermeables;Repelente de insectos', false)
+  if (mojado) add('Vestuario', 'Chaqueta softshell;Gorra impermeable;Pantalón de recambio;Calzado de recambio', false)
   if (frio) add('Vestuario', 'Camiseta térmica;Malla térmica;Chaqueta de abrigo comprimible;Gorro;Guantes finos;Guantes impermeables;Braga de cuello')
   if (r.estacion === 'Verano') add('Vestuario', 'Gorra o sombrero;Camiseta de manga larga con filtro UV')
   if (m('Viento') || m('Tormenta')) add('Vestuario', 'Gorro;Guantes finos')
@@ -42,7 +49,10 @@ export function generar(r: Ruta) {
   if (s('Nieve dura o hielo') && montana) {
     add('Calzado y progresión', 'Crampones o microcrampones', true, 'Evitan resbalar. Los microcrampones no sirven en pendientes fuertes.')
     add('Calzado y progresión', 'Botas semirrígidas o rígidas')
-    if (alta) add('Calzado y progresión', 'Piolet;Casco', true, 'El piolet frena caídas. Requiere práctica.')
+    if (alta) {
+      add('Calzado y progresión', 'Piolet', true, 'Frena caídas. Requiere práctica.')
+      add('Calzado y progresión', 'Casco', true, 'Protege la cabeza de golpes y caídas de piedras o hielo.')
+    }
   }
   if ((s('Nieve blanda') || s('Nieve dura o hielo')) && alta) {
     add('Seguridad y botiquín', 'DVA;Pala;Sonda', true, 'Aludes: cada persona lleva los tres y sabe usarlos.')

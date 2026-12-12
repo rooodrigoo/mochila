@@ -1,0 +1,32 @@
+// [palabra que aparece en el ítem, qué es, para qué sirve]
+const INFO: [string, string, string][] = [
+  ['casco', 'Protector rígido de cabeza homologado para montaña.', 'Protege de golpes por caídas y de piedras o hielo que caen.'],
+  ['piolet', 'Herramienta con pico y pala en un mango.', 'Da apoyo en nieve dura y permite frenar una caída. Requiere práctica.'],
+  ['crampones', 'Armazón de puntas metálicas que se ata a la bota.', 'Agarra en hielo y nieve dura. Los microcrampones solo sirven en terreno suave.'],
+  ['rosetas', 'Discos anchos en la punta del bastón.', 'Evitan que el bastón se hunda en nieve.'],
+  ['bastones', 'Palos telescópicos.', 'Mejoran el equilibrio y descargan las rodillas.'],
+  ['raquetas', 'Plataformas que se atan a las botas.', 'Reparten el peso para hundirte menos.'],
+  ['polainas', 'Fundas que cubren tobillo y pantorrilla.', 'Impiden que entren nieve, barro o agua en la bota.'],
+  ['semirr', 'Botas de suela poco o nada flexible.', 'Sujetan el pie y admiten crampones compatibles.'],
+  ['dva', 'Detector de víctimas de aludes: emite y busca señal.', 'Localiza a una persona enterrada. Hay que practicar su uso.'],
+  ['sonda', 'Varilla plegable larga.', 'Precisa el punto exacto de una persona enterrada.'],
+  ['pala', 'Pala desmontable de montaña.', 'Desentierra a una víctima de alud.'],
+  ['softshell', 'Chaqueta elástica y transpirable.', 'Corta el viento y aguanta llovizna.'],
+  ['chaqueta impermeable', 'Capa exterior (hardshell) con capucha.', 'Protege de lluvia, nieve y viento.'],
+  ['polar', 'Tejido sintético cálido y ligero.', 'Capa intermedia que retiene calor.'],
+  ['malla', 'Prenda ajustada bajo el pantalón.', 'La corta evita rozaduras; la larga abriga.'],
+  ['térmica', 'Prenda pegada a la piel, sintética o merino.', 'Aleja el sudor y conserva calor.'],
+  ['braga', 'Tubo de tela multiuso.', 'Abriga cuello y cara o protege del polvo.'],
+  ['manta térmica', 'Lámina metalizada muy ligera.', 'Reduce la pérdida de calor en una emergencia.'],
+  ['frontal', 'Linterna que se sujeta a la cabeza.', 'Ilumina con las manos libres.'],
+  ['brújula', 'Aguja que señala el norte.', 'Orienta sin batería. Aprende a usarla con el mapa.'],
+  ['gps', 'Reloj o navegador con posicionamiento por satélite.', 'Sigue la ruta y muestra tu posición.'],
+  ['potabiliz', 'Filtro o pastillas para tratar agua.', 'Reducen microbios. No eliminan contaminantes químicos.'],
+  ['isot', 'Bebida con sales y azúcares.', 'Repone lo perdido al sudar.'],
+  ['electrolitos', 'Sales minerales en polvo o pastillas.', 'Reponen lo perdido al sudar.'],
+  ['botiquín', 'Analgésico, medicación para alergia, antihistamínicos, puntos de aproximación, suero, tiritas, apósitos para ampollas, tijeras, pinzas, esparadrapo, vendas, gasas, antiséptico, gel antiinflamatorio, amoniaco para picaduras, aguja estéril, hilo, imperdibles y pañuelo.', 'Primeros auxilios. Añade tu medicación y revisa caducidades.'],
+  ['tarp', 'Lona ligera o funda de dormir al raso.', 'Protege de lluvia y rocío sin tienda.'],
+  ['esterilla', 'Colchoneta aislante.', 'Evita perder calor contra el suelo.'],
+  ['cuerda auxiliar', 'Cordino fino.', 'Reparaciones y tensores. No sirve para asegurar personas.']
+]
+export const buscar = (n: string) => INFO.find(([k]) => n.toLowerCase().includes(k))

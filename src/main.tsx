@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { get, set } from 'idb-keyval'
 import { generar, inicial, Ruta, Item } from './reglas'
+import { buscar } from './info'
 import './estilo.css'
 
 type Salida = { id: number; ruta: Ruta; hechos: string[]; extra: string[] }
@@ -12,6 +13,7 @@ function App() {
   const [paso, setPaso] = useState(0)
   const [nuevo, setNuevo] = useState('')
   const [error, setError] = useState('')
+  const [abierto, setAbierto] = useState('')
   useEffect(() => {
     navigator.storage?.persist?.()
     get('salidas').then(d => setSalidas(d || [])).catch(() => setError('No puedo leer los datos. Cierra y abre la app.'))
@@ -26,7 +28,7 @@ function App() {
   }
 
   if (!actual) return <main>
-    <h1>Mochila</h1>
+    <h1><img src="./icon-192.png" alt="" width="56" height="56" /> Hito</h1>
     <button className="principal" onClick={() => { setPaso(0); cambiar({ id: Date.now(), ruta: inicial, hechos: [], extra: [] }) }}>Nueva salida</button>
     {salidas.map(s => <div className="fila" key={s.id}>
       <button onClick={() => { setActual(s); setPaso(5) }}>{s.ruta.nombre || 'Salida sin nombre'}</button>
@@ -97,11 +99,21 @@ function App() {
           const grupo = todos.filter(i => i.bloque === b && i.req === req)
           return grupo.length > 0 && <div className={req ? 'obligatorio' : 'opcional'} key={String(req)}>
             <h4>{req ? 'Obligatorio' : 'Opcional'}</h4>
-            {grupo.map(i => <label className="item" key={i.id}>
-              <input type="checkbox" checked={actual.hechos.includes(i.id)} onChange={e =>
-                cambiar({ ...actual, hechos: e.target.checked ? [...actual.hechos, i.id] : actual.hechos.filter(x => x !== i.id) })} />
-              <span>{i.nombre}{i.nota && <small>{i.nota}</small>}</span>
-            </label>)}
+            {[...grupo].sort((x, y) => +actual.hechos.includes(x.id) - +actual.hechos.includes(y.id)).map(i => {
+              const info = buscar(i.nombre), ver = abierto === i.id
+              return <div key={i.id}>
+                <div className="linea">
+                  <label className="item">
+                    <input type="checkbox" checked={actual.hechos.includes(i.id)} onChange={e =>
+                      cambiar({ ...actual, hechos: e.target.checked ? [...actual.hechos, i.id] : actual.hechos.filter(x => x !== i.id) })} />
+                    <span>{i.nombre}{i.nota && <small>{i.nota}</small>}</span>
+                  </label>
+                  {info && <button className="info" aria-label={'Información sobre ' + i.nombre} aria-expanded={ver}
+                    onClick={() => setAbierto(ver ? '' : i.id)}>i</button>}
+                </div>
+                {info && ver && <p className="ficha"><b>Qué es:</b> {info[1]}<br /><b>Para qué:</b> {info[2]}</p>}
+              </div>
+            })}
           </div>
         })}
       </section>)}
