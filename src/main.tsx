@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { get, set } from 'idb-keyval'
 import { generar, inicial, Ruta, Item } from './reglas'
+import { PanelRuta } from './Ruta'
 import { buscar } from './info'
 import './estilo.css'
 
@@ -27,6 +28,21 @@ function App() {
     setActual(s); guardar([s, ...salidas.filter(x => x.id !== s.id)])
   }
 
+  const exportar = async () => {
+    const f = new File([JSON.stringify(salidas)], 'hito-copia.txt', { type: 'text/plain' })
+    if (navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f] }).catch(() => {})
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click()
+  }
+  const importar = async (f?: File) => {
+    if (!f) return
+    try {
+      const d: Salida[] = JSON.parse(await f.text())
+      if (!d.every(s => s.id && s.ruta && Array.isArray(s.hechos) && Array.isArray(s.extra))) throw 0
+      const limpias = d.map(s => ({ ...s, ruta: { ...inicial, ...s.ruta } }))
+      guardar([...limpias, ...salidas.filter(x => !d.some(s => s.id === x.id))]); setError('Copia recuperada')
+    } catch { setError('Ese archivo no es una copia válida.') }
+  }
+
   if (!actual) return <main>
     <h1><img src="./icon-192.png" alt="" width="56" height="56" /> Hito</h1>
     <button className="principal" onClick={() => { setPaso(0); cambiar({ id: Date.now(), ruta: inicial, hechos: [], extra: [] }) }}>Nueva salida</button>
@@ -37,6 +53,8 @@ function App() {
         if (b.textContent === '¿Borrar?') guardar(salidas.filter(x => x.id !== s.id)); else b.textContent = '¿Borrar?'
       }}>✕</button>
     </div>)}
+    {salidas.length > 0 && <button onClick={exportar}>Guardar copia de seguridad</button>}
+    <label>Recuperar copia<input type="file" onChange={e => importar(e.target.files?.[0])} /></label>
     <p role="alert">{error}</p>
   </main>
 
@@ -66,7 +84,7 @@ function App() {
   }
 
   const pasos = [
-    <>{texto('nombre', 'Nombre de la ruta')}{texto('zona', 'Zona o montaña')}{una('nivel', 'Terreno', 'Sendero accesible;Media montaña;Alta montaña')}</>,
+    <><PanelRuta key={actual.id} r={r} pon={pon} />{texto('nombre', 'Nombre de la ruta')}{texto('zona', 'Zona o montaña')}{una('nivel', 'Terreno', 'Sendero accesible;Media montaña;Alta montaña')}</>,
     <>{una('modo', 'Actividad', 'Jornada;Vivac;Refugio;Tienda')}
       {r.modo !== 'Jornada' && <>{numero('dias', 'Días', 1)}{numero('noches', 'Noches', 0)}</>}
       {una('agua', 'Agua en ruta', 'Abundante;Escasa;Nula')}</>,

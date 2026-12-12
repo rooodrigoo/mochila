@@ -1,4 +1,6 @@
-export type Ruta = { nombre: string; zona: string; nivel: string; modo: string; dias: number; noches: number;
+import type { Datos } from './gpx'
+export type Clima = { tmin?: number; tmax?: number; sol?: string; cuando: string }
+export type Ruta = { fecha?: string; datos?: Datos; clima?: Clima; osm?: { fuentes: number; arroyos: number; refugios: number; cuando: string }; nombre: string; zona: string; nivel: string; modo: string; dias: number; noches: number;
   agua: string; estacion: string; meteo: string[]; suelo: string[]; personas: number; novatos: boolean; estilo: string }
 export type Item = { id: string; bloque: string; nombre: string; req: boolean; nota?: string }
 
@@ -15,7 +17,8 @@ export function generar(r: Ruta) {
     })
   const m = (x: string) => r.meteo.includes(x), s = (x: string) => r.suelo.includes(x)
   const alta = r.nivel === 'Alta montaña', montana = r.nivel !== 'Sendero accesible'
-  const frio = r.estacion === 'Invierno' || m('Nevada') || s('Nieve blanda') || s('Nieve dura o hielo')
+  const tmin = r.clima?.tmin, tmax = r.clima?.tmax
+  const frio = (tmin !== undefined && tmin <= 5) || r.estacion === 'Invierno' || m('Nevada') || s('Nieve blanda') || s('Nieve dura o hielo')
   const noches = r.modo === 'Jornada' ? 0 : r.noches, dias = r.modo === 'Jornada' ? 1 : r.dias
   const minimo = r.estilo === 'Ligero'
 
@@ -79,6 +82,12 @@ export function generar(r: Ruta) {
   if (r.personas > 1) add('Seguridad y botiquín', 'Botiquín de grupo;Cuerda auxiliar (no sirve para asegurar)', montana)
   if (r.novatos) add('Seguridad y botiquín', 'Manta térmica;Silbato;Abrigo de repuesto en bolsa estanca;Batería externa y cable')
   if (r.estilo === 'Confort') add('Higiene', 'Calzado de descanso;Almohada comprimible;Repelente de insectos', false)
+  if (tmax !== undefined && tmax >= 28) {
+    add('Seguridad y botiquín', 'Sales o electrolitos;Protector solar y labial')
+    avisos.push(`Calor: ${tmax} °C. Lleva más agua y evita las horas centrales.`)
+  }
+  if (tmin !== undefined && tmin <= 0) avisos.push(`Mínima de ${tmin} °C: riesgo de hielo.`)
+  if (r.datos?.tecnicos) avisos.push('El GPX marca pasos técnicos. Revisa la ruta antes de ir.')
   avisos.push('No hagas fuego en terreno forestal. Confirma las normas de vivac y acampada en la web oficial del parque.')
   return { items, avisos }
 }
