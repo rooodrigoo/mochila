@@ -1,0 +1,115 @@
+import { useEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { get, set } from 'idb-keyval'
+import { generar, inicial, Ruta, Item } from './reglas'
+import './estilo.css'
+
+type Salida = { id: number; ruta: Ruta; hechos: string[]; extra: string[] }
+
+function App() {
+  const [salidas, setSalidas] = useState<Salida[] | null>(null)
+  const [actual, setActual] = useState<Salida | null>(null)
+  const [paso, setPaso] = useState(0)
+  const [nuevo, setNuevo] = useState('')
+  const [error, setError] = useState('')
+  useEffect(() => {
+    navigator.storage?.persist?.()
+    get('salidas').then(d => setSalidas(d || [])).catch(() => setError('No puedo leer los datos. Cierra y abre la app.'))
+  }, [])
+  if (!salidas) return <main>{error || 'Cargando…'}</main>
+
+  const guardar = (lista: Salida[]) => {
+    setSalidas(lista); set('salidas', lista).catch(() => setError('No se ha podido guardar.'))
+  }
+  const cambiar = (s: Salida) => {
+    setActual(s); guardar([s, ...salidas.filter(x => x.id !== s.id)])
+  }
+
+  if (!actual) return <main>
+    <h1>Mochila</h1>
+    <button className="principal" onClick={() => { setPaso(0); cambiar({ id: Date.now(), ruta: inicial, hechos: [], extra: [] }) }}>Nueva salida</button>
+    {salidas.map(s => <div className="fila" key={s.id}>
+      <button onClick={() => { setActual(s); setPaso(5) }}>{s.ruta.nombre || 'Salida sin nombre'}</button>
+      <button aria-label="Borrar" onClick={e => {
+        const b = e.currentTarget
+        if (b.textContent === '¿Borrar?') guardar(salidas.filter(x => x.id !== s.id)); else b.textContent = '¿Borrar?'
+      }}>✕</button>
+    </div>)}
+    <p role="alert">{error}</p>
+  </main>
+
+  const r = actual.ruta
+  const pon = (p: Partial<Ruta>) => cambiar({ ...actual, ruta: { ...r, ...p } })
+  const texto = (k: 'nombre' | 'zona', t: string) =>
+    <label>{t}<input value={r[k]} onChange={e => pon({ [k]: e.target.value })} /></label>
+  const numero = (k: 'dias' | 'noches' | 'personas', t: string, min: number) =>
+    <label>{t}<input type="number" inputMode="numeric" min={min} defaultValue={r[k]}
+      onChange={e => pon({ [k]: Math.max(min, Math.floor(+e.target.value) || min) })} /></label>
+  const opciones = (t: string, valores: string[], activo: string[], al: (v: string) => void) =>
+    <fieldset><legend>{t}</legend>{valores.map(v =>
+      <button key={v} aria-pressed={activo.includes(v)} onClick={() => al(v)}>{v}</button>)}</fieldset>
+  const una = (k: 'nivel' | 'modo' | 'agua' | 'estacion' | 'estilo', t: string, v: string) =>
+    opciones(t, v.split(';'), [r[k]], x => pon({ [k]: x }))
+  const varias = (k: 'meteo' | 'suelo', t: string, v: string) =>
+    opciones(t, v.split(';'), r[k], x => pon({ [k]: r[k].includes(x) ? r[k].filter(y => y !== x) : [...r[k], x] }))
+
+  const { items, avisos } = generar(r)
+  const todos: Item[] = [...items, ...actual.extra.map(n => ({ id: '+' + n, bloque: 'Añadidos por ti', nombre: n, req: false }))]
+  const hechos = todos.filter(i => actual.hechos.includes(i.id)).length
+  const faltan = todos.filter(i => i.req && !actual.hechos.includes(i.id)).length
+  const copiar = () => {
+    const t = [r.nombre || 'Salida', r.zona, ...avisos, ...todos.map(i =>
+      `${actual.hechos.includes(i.id) ? '✅' : '⬜'} ${i.nombre}${i.req ? ' (obligatorio)' : ''}`)].join('\n')
+    navigator.clipboard.writeText(t).then(() => setError('Lista copiada'), () => setError('No se ha podido copiar.'))
+  }
+
+  const pasos = [
+    <>{texto('nombre', 'Nombre de la ruta')}{texto('zona', 'Zona o montaña')}{una('nivel', 'Terreno', 'Sendero accesible;Media montaña;Alta montaña')}</>,
+    <>{una('modo', 'Actividad', 'Jornada;Vivac;Refugio;Tienda')}
+      {r.modo !== 'Jornada' && <>{numero('dias', 'Días', 1)}{numero('noches', 'Noches', 0)}</>}
+      {una('agua', 'Agua en ruta', 'Abundante;Escasa;Nula')}</>,
+    <>{una('estacion', 'Estación', 'Primavera;Verano;Otoño;Invierno')}
+      {varias('meteo', 'Tiempo previsto', 'Despejado;Niebla;Viento;Lluvia;Tormenta;Nevada')}
+      {varias('suelo', 'Suelo', 'Seco;Barro o roca mojada;Nieve blanda;Nieve dura o hielo;Terreno árido')}</>,
+    <>{numero('personas', 'Personas', 1)}
+      {opciones('¿Van principiantes o menores?', ['No', 'Sí'], [r.novatos ? 'Sí' : 'No'], v => pon({ novatos: v === 'Sí' }))}
+      {una('estilo', 'Estilo', 'Equilibrado;Ligero;Confort')}</>
+  ]
+
+  return <main>
+    <nav>
+      <button onClick={() => { setActual(null); setError('') }}>Mis salidas</button>
+      {paso >= 4 && <button onClick={() => setPaso(0)}>Editar ruta</button>}
+    </nav>
+    {paso < 4 ? <>
+      <h2>Paso {paso + 1} de 4</h2>
+      <div key={paso}>{pasos[paso]}</div>
+      {paso > 0 && <button onClick={() => setPaso(paso - 1)}>Atrás</button>}
+      <button className="principal" onClick={() => setPaso(paso + 1)}>{paso === 3 ? 'Ver mi lista' : 'Siguiente'}</button>
+    </> : <>
+      <h2>{r.nombre || 'Tu lista'}</h2>
+      <progress value={hechos} max={todos.length} />
+      <p>{hechos} de {todos.length} preparados. Faltan {faltan} obligatorios.</p>
+      {avisos.map(a => <p className="aviso" key={a}>{a}</p>)}
+      {[...new Set(todos.map(i => i.bloque))].map(b => <section key={b}>
+        <h3>{b}</h3>
+        {[true, false].map(req => {
+          const grupo = todos.filter(i => i.bloque === b && i.req === req)
+          return grupo.length > 0 && <div className={req ? 'obligatorio' : 'opcional'} key={String(req)}>
+            <h4>{req ? 'Obligatorio' : 'Opcional'}</h4>
+            {grupo.map(i => <label className="item" key={i.id}>
+              <input type="checkbox" checked={actual.hechos.includes(i.id)} onChange={e =>
+                cambiar({ ...actual, hechos: e.target.checked ? [...actual.hechos, i.id] : actual.hechos.filter(x => x !== i.id) })} />
+              <span>{i.nombre}{i.nota && <small>{i.nota}</small>}</span>
+            </label>)}
+          </div>
+        })}
+      </section>)}
+      <label>Añadir otra cosa<input value={nuevo} onChange={e => setNuevo(e.target.value)} /></label>
+      <button onClick={() => { const n = nuevo.trim(); if (n && !actual.extra.includes(n)) cambiar({ ...actual, extra: [...actual.extra, n] }); setNuevo('') }}>Añadir</button>
+      <button className="principal" onClick={copiar}>Copiar para WhatsApp</button>
+    </>}
+    <p role="status">{error}</p>
+  </main>
+}
+createRoot(document.getElementById('root')!).render(<App />)
