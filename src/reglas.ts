@@ -24,7 +24,7 @@ export function generar(r: Ruta) {
 
   add('Vestuario', 'Camiseta transpirable;Pantalón de trekking;Calcetines de montaña;Capa de abrigo (forro polar);Chaqueta impermeable y cortavientos')
   add('Vestuario', 'Calcetines de recambio', !minimo)
-  add('Calzado y progresión', montana ? 'Botas de montaña' : 'Calzado de senderismo')
+  if (!(montana && s('Nieve dura o hielo'))) add('Calzado y progresión', montana ? 'Botas de montaña' : 'Calzado de senderismo')
   add('Calzado y progresión', 'Bastones de trekking', false)
   add('Orientación y electrónica', 'Móvil cargado con ruta offline;Batería externa y cable;Linterna frontal')
   add('Seguridad y botiquín', 'Botiquín básico;Manta térmica;Silbato;Navaja multiusos')
