@@ -1,5 +1,5 @@
 name: deploy
-on: { push: { branches: [main] }, workflow_dispatch: {} }
+on: { push: { branches: [production] }, workflow_dispatch: {} }
 permissions: { contents: read, pages: write, id-token: write }
 jobs:
   deploy:

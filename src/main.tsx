@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { get, set } from 'idb-keyval'
 import { generar, inicial, Ruta, Item } from './reglas'
@@ -15,6 +15,8 @@ function App() {
   const [nuevo, setNuevo] = useState('')
   const [error, setError] = useState('')
   const [abierto, setAbierto] = useState('')
+  const ultima = useRef<Salida | null>(null)
+  ultima.current = actual
   useEffect(() => {
     navigator.storage?.persist?.()
     get('salidas').then(d => setSalidas(d || [])).catch(() => setError('No puedo leer los datos. Cierra y abre la app.'))
@@ -25,7 +27,12 @@ function App() {
     setSalidas(lista); set('salidas', lista).catch(() => setError('No se ha podido guardar.'))
   }
   const cambiar = (s: Salida) => {
-    setActual(s); guardar([s, ...salidas.filter(x => x.id !== s.id)])
+    ultima.current = s; setActual(s)
+    setSalidas(previas => {
+      const lista = [s, ...(previas || []).filter(x => x.id !== s.id)]
+      set('salidas', lista).catch(() => setError('No se ha podido guardar.'))
+      return lista
+    })
   }
 
   const exportar = async () => {
@@ -59,7 +66,11 @@ function App() {
   </main>
 
   const r = actual.ruta
-  const pon = (p: Partial<Ruta>) => cambiar({ ...actual, ruta: { ...r, ...p } })
+  // Parte siempre de la versión más reciente: las consultas online terminan más tarde
+  const pon = (p: Partial<Ruta>) => {
+    const base = ultima.current
+    if (base?.id === actual.id) cambiar({ ...base, ruta: { ...base.ruta, ...p } })
+  }
   const texto = (k: 'nombre' | 'zona', t: string) =>
     <label>{t}<input value={r[k]} onChange={e => pon({ [k]: e.target.value })} /></label>
   const numero = (k: 'dias' | 'noches' | 'personas', t: string, min: number) =>
@@ -69,7 +80,8 @@ function App() {
     <fieldset><legend>{t}</legend>{valores.map(v =>
       <button key={v} aria-pressed={activo.includes(v)} onClick={() => al(v)}>{v}</button>)}</fieldset>
   const una = (k: 'nivel' | 'modo' | 'agua' | 'estacion' | 'estilo', t: string, v: string) =>
-    opciones(t, v.split(';'), [r[k]], x => pon({ [k]: x }))
+    opciones(t, v.split(';'), [r[k]], x => pon({ [k]: x,
+      ...(k === 'modo' && x !== 'Jornada' && r.noches === 0 ? { noches: 1, dias: Math.max(2, r.dias) } : {}) }))
   const varias = (k: 'meteo' | 'suelo', t: string, v: string) =>
     opciones(t, v.split(';'), r[k], x => pon({ [k]: r[k].includes(x) ? r[k].filter(y => y !== x) : [...r[k], x] }))
 
