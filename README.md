@@ -1,4 +1,4 @@
-# Hito
+# Vaktrac
 
 Planificador de material para senderismo y montaña. PWA que funciona sin conexión.
 
