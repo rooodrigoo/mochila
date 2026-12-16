@@ -1,6 +1,6 @@
 import type { Datos } from './gpx'
 export type Clima = { tmin?: number; tmax?: number; sol?: string; cuando: string }
-export type Ruta = { fecha?: string; datos?: Datos; clima?: Clima; osm?: { fuentes: number; arroyos: number; refugios: number; cuando: string }; nombre: string; zona: string; nivel: string; modo: string; dias: number; noches: number;
+export type Ruta = { litros?: number; bateria?: number; consumo?: number; fecha?: string; datos?: Datos; clima?: Clima; osm?: { fuentes: number; arroyos: number; refugios: number; cuando: string }; nombre: string; zona: string; nivel: string; modo: string; dias: number; noches: number;
   agua: string; estacion: string; meteo: string[]; suelo: string[]; personas: number; novatos: boolean; estilo: string }
 export type Item = { id: string; bloque: string; nombre: string; req: boolean; nota?: string }
 
@@ -69,7 +69,17 @@ export function generar(r: Ruta) {
     if (dias > 1) avisos.push('3-4 L pueden no bastar. Calcula el agua hasta cada recarga confirmada.')
   } else add('Cocina, agua y comida', 'Filtro o pastillas potabilizadoras', noches > 0)
 
-  if (noches > 0) {
+  if (r.modo === 'Camper') {
+    add('Furgoneta', 'Permiso de circulación, ITV y seguro;Baliza V-16 conectada;Chaleco reflectante;Rueda de repuesto o kit antipinchazos;Calzos niveladores')
+    add('Furgoneta', 'Detector de monóxido de carbono;Extintor', true, 'Nunca uses el hornillo como calefacción. Ventila al cocinar.')
+    add('Furgoneta', 'Agua limpia llena y grises vacías;Gas cerrado antes de arrancar;Batería cargada')
+    add('Furgoneta', 'Manguera y adaptadores;Alargador para toma de camping;Oscurecedores;Productos para el inodoro portátil', false)
+    add('Pernocta', 'Ropa de cama o sacos')
+    add('Higiene', 'Cepillo y pasta;Toalla;Bolsas de basura')
+    if (r.litros) avisos.push(`Agua: unos ${Math.floor(r.litros / (10 * r.personas))} días (estimando 10 L por persona y día).`)
+    if (r.bateria && r.consumo) avisos.push(`Batería: unos ${(r.bateria * 12 * 0.5 / r.consumo).toFixed(1)} días (12 V, usando el 50 %, sin recarga).`)
+    avisos.push('En parking, aparcar no es acampar: no saques toldo, mesas ni calzos sin permiso. Revisa la norma local.')
+  } else if (noches > 0) {
     add('Pernocta', 'Saco de dormir para la mínima prevista;Esterilla aislante;Ropa seca para dormir')
     if (r.modo === 'Tienda') add('Pernocta', `Tienda 2 plazas x${Math.ceil(r.personas / 2)} (grupo)`)
     if (r.modo === 'Vivac') add('Pernocta', 'Funda de vivac o tarp')
