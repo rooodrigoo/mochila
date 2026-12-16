@@ -14,6 +14,9 @@ function App() {
   const [paso, setPaso] = useState(0)
   const [nuevo, setNuevo] = useState('')
   const [error, setError] = useState('')
+  const [vista, setVista] = useState('inicio')
+  const [tema, setTema] = useState(() => localStorage.getItem('tema') || 'auto')
+  useEffect(() => { document.documentElement.dataset.theme = tema; localStorage.setItem('tema', tema) }, [tema])
   const [abierto, setAbierto] = useState('')
   const ultima = useRef<Salida | null>(null)
   ultima.current = actual
@@ -50,19 +53,41 @@ function App() {
     } catch { setError('Ese archivo no es una copia válida.') }
   }
 
+  const nueva = () => { setPaso(0); cambiar({ id: Date.now(), ruta: inicial, hechos: [], extra: [] }) }
+  const ir = (v: string) => { setActual(null); setVista(v); setError('') }
+  const barra = <footer>
+    <button aria-pressed={!actual && vista === 'inicio'} onClick={() => ir('inicio')}><span>⌂</span>Inicio</button>
+    <button className="mas" aria-label="Nuevo viaje" onClick={nueva}>+</button>
+    <button aria-pressed={!actual && vista === 'ajustes'} onClick={() => ir('ajustes')}><span>⚙</span>Ajustes</button>
+  </footer>
+
   if (!actual) return <main>
-    <h1><img src="./icon-192.png" alt="" width="56" height="56" /> Hito</h1>
-    <button className="principal" onClick={() => { setPaso(0); cambiar({ id: Date.now(), ruta: inicial, hechos: [], extra: [] }) }}>Nueva salida</button>
-    {salidas.map(s => <div className="fila" key={s.id}>
-      <button onClick={() => { setActual(s); setPaso(5) }}>{s.ruta.nombre || 'Salida sin nombre'}</button>
-      <button aria-label="Borrar" onClick={e => {
-        const b = e.currentTarget
-        if (b.textContent === '¿Borrar?') guardar(salidas.filter(x => x.id !== s.id)); else b.textContent = '¿Borrar?'
-      }}>✕</button>
-    </div>)}
-    {salidas.length > 0 && <button onClick={exportar}>Guardar copia de seguridad</button>}
-    <label>Recuperar copia<input type="file" onChange={e => importar(e.target.files?.[0])} /></label>
-    <p role="alert">{error}</p>
+    {vista === 'inicio' ? <>
+      <h1>Mis viajes</h1>
+      {!salidas.length && <p>Pulsa + para preparar tu primer viaje.</p>}
+      {salidas.map(s => {
+        const n = generar(s.ruta).items.length + s.extra.length
+        const pct = Math.min(100, Math.round(s.hechos.length / n * 100))
+        return <article key={s.id}>
+          <button className="viaje" onClick={() => { setActual(s); setPaso(5) }}>
+            <span><b>{s.ruta.nombre || 'Viaje sin nombre'}</b><small>{s.ruta.modo} · {s.ruta.fecha || s.ruta.estacion}{s.ruta.datos && ` · ${s.ruta.datos.km} km · +${s.ruta.datos.subida} m`}</small></span>
+            <i className="anillo" style={{ background: `conic-gradient(var(--acento) ${pct}%, var(--linea) 0)` }}><i>{pct}%</i></i>
+          </button>
+          <button className="enlace" onClick={e => {
+            const b = e.currentTarget
+            if (b.textContent === '¿Seguro?') guardar(salidas.filter(x => x.id !== s.id)); else b.textContent = '¿Seguro?'
+          }}>Borrar</button>
+        </article>
+      })}
+    </> : <>
+      <h1>Ajustes</h1>
+      <fieldset><legend>Apariencia</legend>{[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([v, t]) =>
+        <button key={v} aria-pressed={tema === v} onClick={() => setTema(v)}>{t}</button>)}</fieldset>
+      {salidas.length > 0 && <button onClick={exportar}>Guardar copia de seguridad</button>}
+      <label>Recuperar copia<input type="file" onChange={e => importar(e.target.files?.[0])} /></label>
+    </>}
+    <p role="status">{error}</p>
+    {barra}
   </main>
 
   const r = actual.ruta
@@ -97,8 +122,10 @@ function App() {
 
   const pasos = [
     <><PanelRuta key={actual.id} r={r} pon={pon} />{texto('nombre', 'Nombre de la ruta')}{texto('zona', 'Zona o montaña')}{una('nivel', 'Terreno', 'Sendero accesible;Media montaña;Alta montaña')}</>,
-    <>{una('modo', 'Actividad', 'Jornada;Vivac;Refugio;Tienda')}
+    <>{una('modo', 'Actividad', 'Jornada;Vivac;Refugio;Tienda;Camper')}
       {r.modo !== 'Jornada' && <>{numero('dias', 'Días', 1)}{numero('noches', 'Noches', 0)}</>}
+      {r.modo === 'Camper' && ([['litros', 'Depósito de agua limpia (L)'], ['bateria', 'Batería auxiliar (Ah)'], ['consumo', 'Consumo diario (Wh)']] as const).map(([k, t]) =>
+        <label key={k}>{t}<input type="number" min="0" value={r[k] ?? ''} onChange={e => pon({ [k]: e.target.value ? +e.target.value : undefined })} /></label>)}
       {una('agua', 'Agua en ruta', 'Abundante;Escasa;Nula')}</>,
     <>{una('estacion', 'Estación', 'Primavera;Verano;Otoño;Invierno')}
       {varias('meteo', 'Tiempo previsto', 'Despejado;Niebla;Viento;Lluvia;Tormenta;Nevada')}
@@ -109,10 +136,7 @@ function App() {
   ]
 
   return <main>
-    <nav>
-      <button onClick={() => { setActual(null); setError('') }}>Mis salidas</button>
-      {paso >= 4 && <button onClick={() => setPaso(0)}>Editar ruta</button>}
-    </nav>
+    {paso >= 4 && <button className="enlace" onClick={() => setPaso(0)}>Editar viaje</button>}
     {paso < 4 ? <>
       <h2>Paso {paso + 1} de 4</h2>
       <div key={paso}>{pasos[paso]}</div>
@@ -152,6 +176,7 @@ function App() {
       <button className="principal" onClick={copiar}>Copiar para WhatsApp</button>
     </>}
     <p role="status">{error}</p>
+    {barra}
   </main>
 }
 createRoot(document.getElementById('root')!).render(<App />)
