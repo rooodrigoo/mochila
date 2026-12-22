@@ -19,7 +19,7 @@ export function leerGpx(xml: string): Datos {
   const puntos: [number, number][] = [[p[0][0], p[0][1]]]
   p.forEach((q, i) => {
     if (i) m += dist(p[i - 1], q)
-    if (m - ultimo >= 500) { puntos.push([q[0], q[1]]); ultimo = m }
+    if (m - ultimo >= 500 || (i === p.length - 1 && i > 0)) { puntos.push([q[0], q[1]]); ultimo = m }
     const e = q[2]
     if (isNaN(e)) return
     if (isNaN(ref)) { ref = e; iniEle = e; ini = m }
@@ -29,7 +29,7 @@ export function leerGpx(xml: string): Datos {
   const alt = p.map(q => q[2]).filter(e => !isNaN(e))
   const wpt = Array.from(doc.getElementsByTagName('wpt')).map(w => (w.textContent || '').toLowerCase())
   const cuenta = (re: RegExp) => wpt.filter(t => re.test(t)).length
-  return { lat: p[0][0], lon: p[0][1], puntos: puntos.slice(0, 80), km: +(m / 1000).toFixed(1), subida: Math.round(subida),
+  return { lat: p[0][0], lon: p[0][1], puntos, km: +(m / 1000).toFixed(1), subida: Math.round(subida),
     min: alt.length ? Math.round(alt.reduce((a, b) => Math.min(a, b))) : 0,
     max: alt.length ? Math.round(alt.reduce((a, b) => Math.max(a, b))) : 0, pend: Math.round(pend),
     fuentesGpx: cuenta(/fuente|manantial|agua|arroyo|pilón|caño|spring|water/),

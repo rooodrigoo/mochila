@@ -1,11 +1,16 @@
 import type { Datos } from './gpx'
-export type Clima = { tmin?: number; tmax?: number; sol?: string; cuando: string }
+export type Clima = { tmin?: number; tmax?: number; sol?: string; cuando: string; auto?: string[] }
 export type Ruta = { litros?: number; bateria?: number; consumo?: number; fecha?: string; datos?: Datos; clima?: Clima; osm?: { fuentes: number; arroyos: number; refugios: number; cuando: string }; nombre: string; zona: string; nivel: string; modo: string; dias: number; noches: number;
-  agua: string; estacion: string; meteo: string[]; suelo: string[]; personas: number; novatos: boolean; estilo: string }
+  agua: string; estacion: string; meteo: string[]; suelo: string[]; personas: number; reparto?: 'Igual' | 'Según cada persona'; nombres?: string[]; niveles?: string[]; pesos?: Record<string, number>; fijos?: Record<string, number>; novatos: boolean; estilo: string }
 export type Item = { id: string; bloque: string; nombre: string; req: boolean; nota?: string }
 
 export const inicial: Ruta = { nombre: '', zona: '', nivel: 'Sendero accesible', modo: 'Jornada', dias: 1, noches: 0,
   agua: 'Abundante', estacion: 'Otoño', meteo: [], suelo: [], personas: 1, novatos: false, estilo: 'Equilibrado' }
+
+// Identificador estable: no cambia cuando cambian las cantidades
+export const clave = (nombre: string) =>
+  ['Gas', 'Comidas por persona', 'Tienda 2 plazas', 'Hornillo y encendedor']
+    .find(c => nombre.startsWith(c + ':') || nombre.startsWith(c + ' x')) ?? nombre
 
 export function generar(r: Ruta) {
   const items: Item[] = [], avisos: string[] = []
@@ -13,7 +18,7 @@ export function generar(r: Ruta) {
     lista.split(';').forEach(nombre => {
       const previo = items.find(i => i.nombre === nombre)
       if (previo) { previo.req ||= req; previo.nota ||= nota }
-      else items.push({ id: nombre, bloque, nombre, req, nota })
+      else items.push({ id: clave(nombre), bloque, nombre, req, nota })
     })
   const m = (x: string) => r.meteo.includes(x), s = (x: string) => r.suelo.includes(x)
   const alta = r.nivel === 'Alta montaña', montana = r.nivel !== 'Sendero accesible'
@@ -56,6 +61,10 @@ export function generar(r: Ruta) {
       add('Calzado y progresión', 'Piolet', true, 'Frena caídas. Requiere práctica.')
       add('Calzado y progresión', 'Casco', true, 'Protege la cabeza de golpes y caídas de piedras o hielo.')
     }
+  }
+  if (s('Nieve dura o hielo') && !montana) {
+    add('Calzado y progresión', 'Microcrampones', true, 'Evitan resbalar. No sirven en pendientes fuertes.')
+    avisos.push('Hielo en el sendero: usa microcrampones. Si hay pendiente fuerte, cambia de ruta.')
   }
   if ((s('Nieve blanda') || s('Nieve dura o hielo')) && alta) {
     add('Seguridad y botiquín', 'DVA;Pala;Sonda', true, 'Aludes: cada persona lleva los tres y sabe usarlos.')
