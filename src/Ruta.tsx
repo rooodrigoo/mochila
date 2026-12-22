@@ -9,11 +9,13 @@ export function PanelRuta({ r, pon }: { r: Ruta; pon: (p: Partial<Ruta>) => void
     const i = Math.floor((+fecha.slice(5, 7) % 12) / 3)
     return ['Invierno', 'Primavera', 'Verano', 'Otoño'][(i + (lat < 0 ? 2 : 0)) % 4]
   }
+  // Marcas puestas por el usuario, sin las que añadió la previsión
+  const manual = () => r.meteo.filter(v => !r.clima?.auto?.includes(v))
   const gpx = async (f?: File) => {
     if (!f) return
     try {
       const x = leerGpx(await f.text())
-      pon({ datos: x, clima: undefined, osm: undefined, nombre: r.nombre || f.name.replace(/\.gpx$/i, ''),
+      pon({ datos: x, meteo: manual(), clima: undefined, osm: undefined, nombre: r.nombre || f.name.replace(/\.gpx$/i, ''),
         nivel: x.max > 2000 || x.pend > 35 ? 'Alta montaña' : x.pend > 20 || x.subida > 500 ? 'Media montaña' : 'Sendero accesible' })
       setMsg('GPX leído. Revisa los datos.')
     } catch { setMsg('No puedo leer ese GPX.') }
@@ -25,14 +27,14 @@ export function PanelRuta({ r, pon }: { r: Ruta; pon: (p: Partial<Ruta>) => void
       const res = await fetch(u)
       if (!res.ok) throw 0
       const x = (await res.json()).daily, c = x.weather_code[0]
-      const meteo = [...r.meteo]
-      const marca = (v: string, si: boolean) => { if (si && !meteo.includes(v)) meteo.push(v) }
+      const meteo = manual(), auto: string[] = []
+      const marca = (v: string, si: boolean) => { if (si && !meteo.includes(v)) { meteo.push(v); auto.push(v) } }
       marca('Niebla', c === 45 || c === 48)
       marca('Lluvia', x.precipitation_probability_max[0] >= 50)
       marca('Viento', x.wind_speed_10m_max[0] >= 30)
       marca('Tormenta', c >= 95)
       marca('Nevada', (c >= 71 && c <= 77) || c === 85 || c === 86)
-      pon({ meteo, clima: { tmin: Math.round(x.temperature_2m_min[0]), tmax: Math.round(x.temperature_2m_max[0]),
+      pon({ meteo, clima: { auto, tmin: Math.round(x.temperature_2m_min[0]), tmax: Math.round(x.temperature_2m_max[0]),
         sol: `${x.sunrise[0].slice(11)} a ${x.sunset[0].slice(11)}`, cuando: new Date().toLocaleString('es') } })
       setMsg('Previsión guardada.')
     } catch { setMsg('Sin previsión. Revisa conexión y fecha (máximo 16 días). También puedes escribirla.') }
@@ -40,11 +42,19 @@ export function PanelRuta({ r, pon }: { r: Ruta; pon: (p: Partial<Ruta>) => void
   const mapas = async () => {
     setMsg('Buscando en OpenStreetMap…')
     try {
-      const l = d!.puntos.map(p => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join(',')
-      const q = `[out:json][timeout:25];(nwr(around:200,${l})[natural=spring];nwr(around:200,${l})[amenity~"^(drinking_water|shelter)$"];nwr(around:200,${l})[tourism~"^(wilderness_hut|alpine_hut)$"];way(around:200,${l})[waterway=stream];way(around:20,${l})[sac_scale];);out tags;`
-      const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: q }) })
-      if (!res.ok) throw 0
-      const t: any[] = (await res.json()).elements.map((e: any) => e.tags || {})
+      if (d!.puntos.length === 80 && d!.km > 40) { setMsg('Vuelve a cargar el GPX para revisar toda la ruta.'); return }
+      const vistos = new Map<string, any>()
+      // Tramos de 80 puntos que comparten extremo, para no dejar huecos
+      for (let i = 0; i < d!.puntos.length - 1; i += 79) {
+        const l = d!.puntos.slice(i, i + 80).map(p => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join(',')
+        const q = `[out:json][timeout:25];(nwr(around:200,${l})[natural=spring];nwr(around:200,${l})[amenity~"^(drinking_water|shelter)$"];nwr(around:200,${l})[tourism~"^(wilderness_hut|alpine_hut)$"];way(around:200,${l})[waterway=stream];way(around:20,${l})[sac_scale];);out tags;`
+        const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: q }) })
+        if (!res.ok) throw 0
+        const json = await res.json()
+        if (json.remark) throw 0
+        json.elements.forEach((e: any) => vistos.set(e.type + e.id, e))
+      }
+      const t: any[] = [...vistos.values()].map(e => e.tags || {})
       const fuentes = t.filter(x => x.natural === 'spring' || x.amenity === 'drinking_water').length
       const arroyos = t.filter(x => x.waterway === 'stream').length
       const refugios = t.filter(x => x.amenity === 'shelter' || x.tourism).length
@@ -58,7 +68,7 @@ export function PanelRuta({ r, pon }: { r: Ruta; pon: (p: Partial<Ruta>) => void
     onChange={e => pon({ clima: { ...r.clima, [k]: e.target.value === '' ? undefined : +e.target.value, cuando: 'escrito a mano' } })} /></label>
   return <>
     <label>Archivo GPX (opcional)<input type="file" onChange={e => gpx(e.target.files?.[0])} /></label>
-    <label>Fecha<input type="date" value={r.fecha || ''} onChange={e => pon({ fecha: e.target.value, clima: undefined,
+    <label>Fecha<input type="date" value={r.fecha || ''} onChange={e => pon({ fecha: e.target.value, meteo: manual(), clima: undefined,
       ...(e.target.value ? { estacion: estacion(e.target.value, d?.lat ?? 40) } : {}) })} /></label>
     {d && <p className="ficha">{d.km} km, +{d.subida} m. Altitud {d.min} a {d.max} m. Pendiente máxima {d.pend} %.<br />
       En el GPX: {d.fuentesGpx} puntos de agua, {d.refugiosGpx} refugios, {d.tecnicos} pasos técnicos.
