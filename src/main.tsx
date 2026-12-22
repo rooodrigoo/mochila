@@ -114,16 +114,19 @@ function App() {
       ...(k === 'modo' && x !== 'Jornada' && r.noches === 0 ? { noches: 1, dias: Math.max(2, r.dias) } : {}) }))
   const varias = (k: 'meteo' | 'suelo', t: string, v: string) =>
     opciones(t, v.split(';'), r[k], x => pon({ [k]: r[k].includes(x) ? r[k].filter(y => y !== x) : [...r[k], x],
-      ...(k === 'meteo' && r.clima?.auto ? { clima: { ...r.clima, auto: r.clima.auto.filter(y => y !== x) } } : {}) }))
+      ...(r.clima ? { clima: { ...r.clima, auto: r.clima.auto?.filter(y => y !== x), autoSuelo: r.clima.autoSuelo?.filter(y => y !== x) } } : {}) }))
 
   const { items, avisos } = generar(r)
   const todos: Item[] = [...items, ...actual.extra.map(n => ({ id: '+' + n, bloque: 'Añadidos por ti', nombre: n, req: false }))]
   const hechos = todos.filter(i => actual.hechos.includes(i.id)).length
   const faltan = todos.filter(i => i.req && !actual.hechos.includes(i.id)).length
+  // Quién lleva cada objeto compartido
+  const portan = r.personas > 1 ? repartir(bultos(items, r.personas, r.pesos), r) : []
+  const lleva = (id: string) => portan.filter(p => p.bultos.some(b => b.item === id)).map(p => p.nombre).join(' y ')
   const copiar = () => {
     const t = [r.nombre || 'Salida', r.zona, ...avisos, ...todos.map(i =>
       `${actual.hechos.includes(i.id) ? '✅' : '⬜'} ${i.nombre}${i.req ? ' (obligatorio)' : ''}`),
-      ...(r.personas > 1 && bultos(items).length ? ['Reparto:', ...repartir(bultos(items, r.pesos), r).map(p =>
+      ...(r.personas > 1 && bultos(items, r.personas).length ? ['Reparto:', ...repartir(bultos(items, r.personas, r.pesos), r).map(p =>
         `${p.nombre} (${(p.total / 1000).toFixed(2)} kg): ${p.bultos.map(b => b.nombre).join(', ')}`)] : [])].join('\n')
     navigator.clipboard.writeText(t).then(() => setError('Lista copiada'), () => setError('No se ha podido copiar.'))
   }
@@ -168,7 +171,7 @@ function App() {
                   <label className="item">
                     <input type="checkbox" checked={actual.hechos.includes(i.id)} onChange={e =>
                       cambiar({ ...actual, hechos: e.target.checked ? [...actual.hechos, i.id] : actual.hechos.filter(x => x !== i.id) })} />
-                    <span>{i.nombre}{i.nota && <small>{i.nota}</small>}</span>
+                    <span>{i.nombre}{i.nota && <small>{i.nota}</small>}{lleva(i.id) && <small>Del grupo. Lo lleva: {lleva(i.id)}.</small>}</span>
                   </label>
                   {info && <button className="info" aria-label={'Información sobre ' + i.nombre} aria-expanded={ver}
                     onClick={() => setAbierto(ver ? '' : i.id)}>i</button>}

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { leerGpx, horasLuz } from './gpx'
 import type { Ruta } from './reglas'
 
@@ -11,6 +11,7 @@ export function PanelRuta({ r, pon }: { r: Ruta; pon: (p: Partial<Ruta>) => void
   }
   // Marcas puestas por el usuario, sin las que añadió la previsión
   const manual = () => r.meteo.filter(v => !r.clima?.auto?.includes(v))
+  const sueloManual = () => r.suelo.filter(v => !r.clima?.autoSuelo?.includes(v))
   const gpx = async (f?: File) => {
     if (!f) return
     try {

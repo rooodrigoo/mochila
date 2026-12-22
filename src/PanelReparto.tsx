@@ -2,7 +2,7 @@ import { bultos, repartir, NIVELES } from './reparto'
 import type { Item, Ruta } from './reglas'
 
 export function PanelReparto({ r, items, pon }: { r: Ruta; items: Item[]; pon: (p: Partial<Ruta>) => void }) {
-  const lista = bultos(items, r.pesos)
+  const lista = bultos(items, r.personas, r.pesos)
   if (r.personas < 2 || !lista.length) return null
   const gente = repartir(lista, r), modo = r.reparto || 'Igual'
   const en = (a: string[] | undefined, i: number, v: string) => Array.from({ length: r.personas }, (_, n) => n === i ? v : a?.[n] || '')

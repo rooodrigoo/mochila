@@ -1,5 +1,5 @@
 import type { Datos } from './gpx'
-export type Clima = { tmin?: number; tmax?: number; sol?: string; cuando: string; auto?: string[] }
+export type Clima = { tmin?: number; tmax?: number; sol?: string; cuando: string; auto?: string[]; autoSuelo?: string[] }
 export type Ruta = { litros?: number; bateria?: number; consumo?: number; fecha?: string; datos?: Datos; clima?: Clima; osm?: { fuentes: number; arroyos: number; refugios: number; cuando: string }; nombre: string; zona: string; nivel: string; modo: string; dias: number; noches: number;
   agua: string; estacion: string; meteo: string[]; suelo: string[]; personas: number; reparto?: 'Igual' | 'Según cada persona'; nombres?: string[]; niveles?: string[]; pesos?: Record<string, number>; fijos?: Record<string, number>; novatos: boolean; estilo: string }
 export type Item = { id: string; bloque: string; nombre: string; req: boolean; nota?: string }
@@ -67,7 +67,9 @@ export function generar(r: Ruta) {
     avisos.push('Hielo en el sendero: usa microcrampones. Si hay pendiente fuerte, cambia de ruta.')
   }
   if ((s('Nieve blanda') || s('Nieve dura o hielo')) && alta) {
-    add('Seguridad y botiquín', 'DVA;Pala;Sonda', true, 'Aludes: cada persona lleva los tres y sabe usarlos.')
+    add('Seguridad y botiquín', 'DVA', true, 'Emite y busca señal. Cada persona lleva el suyo, encendido y pegado al cuerpo.')
+    add('Seguridad y botiquín', 'Pala', true, 'Para desenterrar. Cada persona lleva la suya.')
+    add('Seguridad y botiquín', 'Sonda', true, 'Fija el punto exacto antes de cavar. Cada persona lleva la suya.')
     avisos.push('Nieve en alta montaña: consulta el boletín de aludes antes de salir.')
   }
   if (alta || m('Niebla')) add('Orientación y electrónica', 'Mapa en papel y brújula', true, 'Funcionan sin batería.')

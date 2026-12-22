@@ -1,16 +1,23 @@
 import type { Item, Ruta } from './reglas'
 
-export type Bulto = { id: string; tipo: string; nombre: string; gramos: number }
+export type Bulto = { id: string; tipo: string; item: string; nombre: string; gramos: number }
 export const NIVELES = { Menos: 0.7, Normal: 1, Más: 1.3 }
 
 // Divide el material de grupo en bultos con un peso estimado (gramos)
-export function bultos(items: Item[], pesos: Record<string, number> = {}) {
+export function bultos(items: Item[], personas: number, pesos: Record<string, number> = {}) {
   const lista: Bulto[] = []
+  let item = ''
   const add = (tipo: string, nombre: string, gramos: number, veces = 1) => {
-    for (let n = 1; n <= veces; n++) lista.push({ id: `${tipo}#${n}`, tipo,
+    for (let n = 1; n <= veces; n++) lista.push({ id: `${tipo}#${n}`, tipo, item,
       nombre: veces > 1 ? `${nombre} ${n}` : nombre, gramos: pesos[tipo] ?? gramos })
   }
+  // [nombre, peso, personas por unidad]
+  const comunes: [string, number, number][] = [['Prismáticos', 400, 99], ['Brújula', 50, 99], ['Mapa en papel y brújula', 120, 6],
+    ['Reloj o navegador GPS', 150, 6], ['Navaja multiusos', 100, 4], ['Mechero', 25, 4], ['Repelente de insectos', 100, 4]]
   for (const i of items) {
+    const c = comunes.find(x => x[0] === i.nombre)
+    if (c) add(c[0], c[0], c[1], Math.ceil(personas / c[2]))
+    item = i.id
     const veces = +(i.nombre.match(/ x(\d+) /)?.[1] ?? 1)
     if (i.id === 'Tienda 2 plazas') { add('tienda-tela', 'Tienda: tela', 1200, veces); add('tienda-varillas', 'Tienda: varillas y piquetas', 800, veces) }
     else if (i.id === 'Hornillo y encendedor') add('hornillo', 'Hornillo y encendedor', 150, veces)
