@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { get, set } from 'idb-keyval'
-import { generar, inicial, Ruta, Item } from './reglas'
+import { generar, inicial, clave, Ruta, Item } from './reglas'
 import { PanelRuta } from './Ruta'
+import { PanelReparto } from './PanelReparto'
+import { bultos, repartir } from './reparto'
 import { buscar } from './info'
 import './estilo.css'
 
 type Salida = { id: number; ruta: Ruta; hechos: string[]; extra: string[] }
+
+// Convierte las marcas guardadas por versiones anteriores
+const migrar = (s: Salida): Salida => ({ ...s, hechos: [...new Set(s.hechos.map(clave))] })
 
 function App() {
   const [salidas, setSalidas] = useState<Salida[] | null>(null)
@@ -22,7 +27,7 @@ function App() {
   ultima.current = actual
   useEffect(() => {
     navigator.storage?.persist?.()
-    get('salidas').then(d => setSalidas(d || [])).catch(() => setError('No puedo leer los datos. Cierra y abre la app.'))
+    get('salidas').then(d => setSalidas(((d || []) as Salida[]).map(migrar))).catch(() => setError('No puedo leer los datos. Cierra y abre la app.'))
   }, [])
   if (!salidas) return <main>{error || 'Cargando…'}</main>
 
@@ -48,7 +53,7 @@ function App() {
     try {
       const d: Salida[] = JSON.parse(await f.text())
       if (!d.every(s => s.id && s.ruta && Array.isArray(s.hechos) && Array.isArray(s.extra))) throw 0
-      const limpias = d.map(s => ({ ...s, ruta: { ...inicial, ...s.ruta } }))
+      const limpias = d.map(s => ({ ...migrar(s), ruta: { ...inicial, ...s.ruta } }))
       guardar([...limpias, ...salidas.filter(x => !d.some(s => s.id === x.id))]); setError('Copia recuperada')
     } catch { setError('Ese archivo no es una copia válida.') }
   }
@@ -66,8 +71,8 @@ function App() {
       <h1>Mis viajes</h1>
       {!salidas.length && <p>Pulsa + para preparar tu primer viaje.</p>}
       {salidas.map(s => {
-        const n = generar(s.ruta).items.length + s.extra.length
-        const pct = Math.min(100, Math.round(s.hechos.length / n * 100))
+        const ids = [...generar(s.ruta).items.map(i => i.id), ...s.extra.map(x => '+' + x)]
+        const pct = Math.floor(ids.filter(id => s.hechos.includes(id)).length / ids.length * 100)
         return <article key={s.id}>
           <button className="viaje" onClick={() => { setActual(s); setPaso(5) }}>
             <span><b>{s.ruta.nombre || 'Viaje sin nombre'}</b><small>{s.ruta.modo} · {s.ruta.fecha || s.ruta.estacion}{s.ruta.datos && ` · ${s.ruta.datos.km} km · +${s.ruta.datos.subida} m`}</small></span>
@@ -108,7 +113,8 @@ function App() {
     opciones(t, v.split(';'), [r[k]], x => pon({ [k]: x,
       ...(k === 'modo' && x !== 'Jornada' && r.noches === 0 ? { noches: 1, dias: Math.max(2, r.dias) } : {}) }))
   const varias = (k: 'meteo' | 'suelo', t: string, v: string) =>
-    opciones(t, v.split(';'), r[k], x => pon({ [k]: r[k].includes(x) ? r[k].filter(y => y !== x) : [...r[k], x] }))
+    opciones(t, v.split(';'), r[k], x => pon({ [k]: r[k].includes(x) ? r[k].filter(y => y !== x) : [...r[k], x],
+      ...(k === 'meteo' && r.clima?.auto ? { clima: { ...r.clima, auto: r.clima.auto.filter(y => y !== x) } } : {}) }))
 
   const { items, avisos } = generar(r)
   const todos: Item[] = [...items, ...actual.extra.map(n => ({ id: '+' + n, bloque: 'Añadidos por ti', nombre: n, req: false }))]
@@ -116,7 +122,9 @@ function App() {
   const faltan = todos.filter(i => i.req && !actual.hechos.includes(i.id)).length
   const copiar = () => {
     const t = [r.nombre || 'Salida', r.zona, ...avisos, ...todos.map(i =>
-      `${actual.hechos.includes(i.id) ? '✅' : '⬜'} ${i.nombre}${i.req ? ' (obligatorio)' : ''}`)].join('\n')
+      `${actual.hechos.includes(i.id) ? '✅' : '⬜'} ${i.nombre}${i.req ? ' (obligatorio)' : ''}`),
+      ...(r.personas > 1 && bultos(items).length ? ['Reparto:', ...repartir(bultos(items, r.pesos), r).map(p =>
+        `${p.nombre} (${(p.total / 1000).toFixed(2)} kg): ${p.bultos.map(b => b.nombre).join(', ')}`)] : [])].join('\n')
     navigator.clipboard.writeText(t).then(() => setError('Lista copiada'), () => setError('No se ha podido copiar.'))
   }
 
@@ -171,6 +179,7 @@ function App() {
           </div>
         })}
       </section>)}
+      <PanelReparto r={r} items={items} pon={pon} />
       <label>Añadir otra cosa<input value={nuevo} onChange={e => setNuevo(e.target.value)} /></label>
       <button onClick={() => { const n = nuevo.trim(); if (n && !actual.extra.includes(n)) cambiar({ ...actual, extra: [...actual.extra, n] }); setNuevo('') }}>Añadir</button>
       <button className="principal" onClick={copiar}>Copiar para WhatsApp</button>
